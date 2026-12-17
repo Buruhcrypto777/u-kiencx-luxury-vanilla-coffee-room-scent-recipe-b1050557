@@ -1,33 +1,36 @@
 #!/usr/bin/env python3
 """
-Luxury Vanilla Coffee Room Scent Recipe — entry generator.
+Velvet vanilla-coffee simmer pot: a tiny, fixed-text publisher.
 
-Design notes
-------------
-This program emits one short, self-contained English recipe for a
-water-based vanilla-coffee simmer pot (with a cooled reed-jar option).
-Every ingredient is an ordinary kitchen item; quantities are given in
-millilitres, grams, and spoons so anyone can reproduce the scent
-exactly. The method pins down temperature (a gentle 85-90C simmer,
-never a boil, which would turn the coffee bitter), timing (20 minutes
-to bloom, up to 2 hours on the lowest heat), room use, topping-up,
-refresh/storage limits, and safety warnings.
+Why I shaped it this way
+------------------------
+I wanted the fragrance to read like a hotel lobby rather than a
+dessert, so the recipe leans on restraint: coarse dark coffee for
+toastiness, a single spoon of vanilla for softness, cinnamon and
+orange peel for lift, and only a whisper of brown sugar and salt to
+round the edges. Water carries everything, which keeps the pan
+gentle and avoids any flammable base. Holding the liquid just under
+a boil matters most, because rolling heat drags bitterness out of
+the grounds and flattens the vanilla.
 
-Safety scope: this is a room scent only. It is never meant for skin
-application or drinking, it uses no flammable solvent, and the text
-warns never to leave a simmering pan unattended and to keep it away
-from children and pets.
+The wording is deliberately kitchen-practical. Amounts appear both
+as spoon measures and grams, the simmer window is named in Celsius
+and Fahrenheit, and the refresh path is capped at one chilled
+re-use or a day as a reed jar. Those limits are part of the design:
+fresh aroma, no stale second-day pot, and clear guardrails that
+this belongs in the air of a room, never on skin and never in a cup.
 
-Output contract
----------------
-* Pure Python standard library; no third-party dependencies.
-* Writes the entry to ``$OUTPUT_DIR/entry.txt`` when ``OUTPUT_DIR``
-  is set, otherwise to ``/output/entry.txt``.
-* Creates the output directory if needed.
-* Prints the exact entry text to stdout.
-* Deterministic: repeated runs produce byte-identical files.
-* The entry body is 784 characters (785 with the trailing newline),
-  inside the 1-800 character gate.
+How the script behaves
+----------------------
+* Standard library only; nothing to install.
+* The destination folder comes from ``OUTPUT_DIR`` and falls back
+  to ``/output``; the folder is created when missing.
+* ``entry.txt`` receives the recipe plus exactly one final newline,
+  and the same recipe is echoed to the terminal.
+* Before anything is written, the text is sanity-checked for the
+  expected length and for its safety line, so an accidental edit
+  fails loudly instead of shipping a broken entry.
+* No clocks, randomness, or network calls: two runs, same bytes.
 """
 
 import os
@@ -41,12 +44,41 @@ Refresh: Strain, chill up to 24 h, re-simmer once 30 min, then discard. Or cool,
 Safety: Room scent only; never on skin or to drink. Never leave simmering unattended; keep from children/pets."""
 
 
+EXPECTED_LENGTH = 784
+REQUIRED_PHRASES = ("85-90C", "Room scent only", "never on skin")
+
+
+def check_entry(text: str) -> None:
+    """Refuse to publish if the fixed recipe has drifted.
+
+    The length gate keeps the entry inside the bounty limit, and
+    the phrase checks make sure the temperature guidance and the
+    safety warning survive any future tidy-up of the wording.
+    """
+    if len(text) != EXPECTED_LENGTH:
+        raise ValueError(
+            f"entry must stay {EXPECTED_LENGTH} characters, "
+            f"found {len(text)}"
+        )
+    missing = [phrase for phrase in REQUIRED_PHRASES if phrase not in text]
+    if missing:
+        raise ValueError(f"entry is missing required text: {missing!r}")
+    if text != text.strip():
+        raise ValueError("entry must not carry surrounding whitespace")
+
+
+def publish(text: str, folder: Path) -> Path:
+    """Create ``folder`` if needed and drop ``entry.txt`` inside it."""
+    folder.mkdir(parents=True, exist_ok=True)
+    destination = folder / "entry.txt"
+    destination.write_text(text + "\n", encoding="utf-8")
+    return destination
+
+
 def main() -> None:
-    """Write ENTRY (plus one trailing newline) and print it."""
-    output_dir = Path(os.environ.get("OUTPUT_DIR", "/output"))
-    output_dir.mkdir(parents=True, exist_ok=True)
-    text = ENTRY + "\n"
-    (output_dir / "entry.txt").write_text(text, encoding="utf-8")
+    """Validate the recipe, save it, then show it on stdout."""
+    check_entry(ENTRY)
+    publish(ENTRY, Path(os.environ.get("OUTPUT_DIR", "/output")))
     print(ENTRY)
 
 
